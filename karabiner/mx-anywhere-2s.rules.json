@@ -1,0 +1,96 @@
+{
+  "title": "Karabiner Proxy — MX Anywhere 2S",
+  "rules": [
+    {
+      "description": "Karabiner Proxy: MX Anywhere 2S gameplay clicks",
+      "manipulators": [
+        {
+          "type": "basic",
+          "from": {
+            "pointing_button": "button1",
+            "modifiers": {
+              "optional": [
+                "any"
+              ]
+            }
+          },
+          "to": [
+            {
+              "pointing_button": "button4"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "device_if",
+              "identifiers": [
+                {
+                  "vendor_id": 1133,
+                  "product_id": 45082,
+                  "is_pointing_device": true
+                }
+              ]
+            },
+            {
+              "type": "frontmost_application_if",
+              "file_paths": [
+                ".*/PrismLauncher/java/[^/]+/(?:jre\\.bundle/Contents/Home/)?bin/java$"
+              ]
+            },
+            {
+              "type": "variable_if",
+              "name": "minecraft_remap_active",
+              "value": 1
+            },
+            {
+              "type": "expression_if",
+              "expression": "minecraft_remap_expires_at > system.now.milliseconds"
+            }
+          ]
+        },
+        {
+          "type": "basic",
+          "from": {
+            "pointing_button": "button2",
+            "modifiers": {
+              "optional": [
+                "any"
+              ]
+            }
+          },
+          "to": [
+            {
+              "pointing_button": "button5"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "device_if",
+              "identifiers": [
+                {
+                  "vendor_id": 1133,
+                  "product_id": 45082,
+                  "is_pointing_device": true
+                }
+              ]
+            },
+            {
+              "type": "frontmost_application_if",
+              "file_paths": [
+                ".*/PrismLauncher/java/[^/]+/(?:jre\\.bundle/Contents/Home/)?bin/java$"
+              ]
+            },
+            {
+              "type": "variable_if",
+              "name": "minecraft_remap_active",
+              "value": 1
+            },
+            {
+              "type": "expression_if",
+              "expression": "minecraft_remap_expires_at > system.now.milliseconds"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

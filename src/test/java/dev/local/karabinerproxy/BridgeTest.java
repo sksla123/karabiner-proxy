@@ -1,0 +1,82 @@
+package dev.local.karabinerproxy;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+public final class BridgeTest {
+    private static int checks;
+    private static void check(boolean value, String message) {
+        checks++;
+        if (!value) throw new AssertionError(message);
+    }
+    private static StateSnapshot state(boolean focused, boolean pointer, boolean captured,
+            boolean world, boolean player, boolean gameMode, boolean loaded,
+            boolean screen, boolean overlay, boolean paused, long observed) {
+        return new StateSnapshot(focused, pointer, captured, world, player, gameMode,
+                loaded, screen, overlay, paused, observed);
+    }
+    private static List<String> lines(Path file) throws Exception {
+        return Files.exists(file) ? Files.readAllLines(file) : List.of();
+    }
+    private static String awaitLine(Path file, String fragment) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+        while (System.nanoTime() < deadline) {
+            for (String line : lines(file)) if (line.contains(fragment)) return line;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("No subprocess output containing " + fragment + ": " + lines(file));
+    }
+    public static void main(String[] args) throws Exception {
+        long now = System.currentTimeMillis();
+        check(state(true,true,false,true,true,true,true,false,false,false,now).active(), "pointer inside enables gameplay");
+        check(state(true,false,true,true,true,true,true,false,false,false,now).active(), "captured cursor enables gameplay");
+        check(!state(false,true,true,true,true,true,true,false,false,false,now).active(), "focus loss disables");
+        check(!state(true,false,false,true,true,true,true,false,false,false,now).active(), "pointer outside and uncaptured disables");
+        check(!state(true,true,true,false,true,true,true,false,false,false,now).active(), "title or absent world disables");
+        check(!state(true,true,true,true,false,true,true,false,false,false,now).active(), "absent player disables");
+        check(!state(true,true,true,true,true,false,true,false,false,false,now).active(), "absent game mode disables");
+        check(!state(true,true,true,true,true,true,false,false,false,false,now).active(), "loading disables");
+        check(!state(true,true,true,true,true,true,true,true,false,false,now).active(), "inventory/container/chat screen disables");
+        check(!state(true,true,true,true,true,true,true,false,true,false,now).active(), "resource loading overlay disables");
+        check(!state(true,true,true,true,true,true,true,false,false,true,now).active(), "paused disables");
+
+        StateSnapshot playing = state(true,true,true,true,true,true,true,false,false,false,1000);
+        String fresh = KarabinerBridge.message(playing, 1200);
+        check(fresh.contains("\"minecraft_remap_active\":1"), "fresh gameplay published active");
+        check(fresh.contains("\"minecraft_remap_expires_at\":2000"), "lease bound to observation, not worker time");
+        check(KarabinerBridge.message(playing, 2000).contains("\"minecraft_remap_active\":0"), "stale observation disables");
+        check(KarabinerBridge.message(playing, 500).contains("\"minecraft_remap_active\":0"), "clock rollback fails closed");
+        check(KarabinerBridge.message(StateSnapshot.inactive(1200),1200).contains("\"minecraft_remap_active\":0"), "GUI state clears active");
+
+        Path dir = Files.createTempDirectory("karabiner-proxy-test-");
+        Path output = dir.resolve("messages.jsonl");
+        // A real subprocess exercises the production stdin transport without altering user input.
+        List<String> command = List.of("/usr/bin/tee", "-a", output.toString());
+        KarabinerBridge bridge = new KarabinerBridge(command, s -> {});
+        bridge.start();
+        awaitLine(output,"\"minecraft_remap_active\":0");
+        bridge.observe(state(true,false,true,true,true,true,true,false,false,false,System.currentTimeMillis()));
+        awaitLine(output,"\"minecraft_remap_active\":1");
+        check(true,"real subprocess receives activation");
+        Thread.sleep(1150);
+        List<String> staleLines = lines(output);
+        check(staleLines.getLast().contains("\"minecraft_remap_active\":0"), "hung game cannot keep active alive");
+        bridge.observe(state(true,true,true,true,true,true,true,false,false,false,System.currentTimeMillis()));
+        Thread.sleep(40);
+        bridge.observe(StateSnapshot.inactive(System.currentTimeMillis()));
+        Thread.sleep(100);
+        check(lines(output).getLast().contains("\"minecraft_remap_active\":0"), "GUI transition wins over prior active state");
+        bridge.close();
+        check(lines(output).getLast().contains("\"minecraft_remap_active\":0"), "close sends inactive");
+        check(!bridge.isAlive(),"worker stops after close");
+        KarabinerBridge missing = new KarabinerBridge(List.of(dir.resolve("missing-cli").toString()), s -> {});
+        missing.start();
+        missing.observe(state(true,true,true,true,true,true,true,false,false,false,System.currentTimeMillis()));
+        Thread.sleep(50);
+        missing.close();
+        check(!missing.isAlive(),"missing CLI does not crash or hang shutdown");
+        System.out.println("PASS: " + checks + " checks (state, lease, real process transport, stale game, GUI, close, missing CLI)");
+    }
+}

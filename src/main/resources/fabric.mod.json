@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "karabiner_proxy",
+  "version": "0.1.0",
+  "name": "Karabiner Proxy",
+  "description": "State-only Minecraft bridge for external Karabiner mouse remapping. Enables remapping only during focused gameplay with no GUI.",
+  "environment": "client",
+  "license": "MIT",
+  "entrypoints": {"client": ["dev.local.karabinerproxy.KarabinerProxy"]},
+  "mixins": ["karabiner_proxy.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-lifecycle-events-v1": "*"
+  }
+}
