@@ -4,12 +4,13 @@ Initial build: 2026-11-29.
 
 Environment: Apple silicon macOS, Minecraft Java Edition 26.3, Fabric Loader 0.19.5, Fabric API 0.162.0+26.3, Java 25, Karabiner-Elements 17.0.0.
 
-- Automated tests: 22 passing checks, including state gates, stale observations, actual subprocess stdin, GUI transitions, close and missing CLI.
+- Automated tests: 29 passing checks, including state gates, persistent Enabled switch, malformed/failed settings handling, stale observations, actual subprocess stdin, GUI transitions, close and missing CLI.
 - Compilation: succeeded against the exact installed, unobfuscated Minecraft client and its libraries.
 - Karabiner rule import format and lease expression: accepted by the installed Karabiner CLI linter.
 - Independent code review: no important or critical findings.
-- Runtime startup: installed mod listed as `karabiner_proxy 0.1.0`; bridge starts successfully; Minecraft reaches its initial GUI with remapping inactive.
-- Gameplay, inventory/container interaction, focus switching and perceived latency: user verification pending. Automated transport tests do not establish physical input behavior.
+- Runtime startup: both 0.1.0 and 0.2.0 are listed by Fabric, the bridge starts successfully, and Minecraft reaches its initial GUI with remapping inactive.
+- Initial gameplay and inventory/container interaction: user confirmed working with 0.1.0. Logs also show activation inside a ready world and deactivation when a GUI opens.
+- 0.2.0 settings screen runtime verification pending. Focus switching, rapid transitions and perceived latency beyond that user report remain manual checks. Automated transport tests do not establish physical input behavior.
 
 Before calling an environment verified, check:
 

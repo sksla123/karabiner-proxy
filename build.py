@@ -41,7 +41,7 @@ subprocess.run([str(jdk/'javac'), '--release', '25', '-proc:none', '-cp', cp, '-
 shutil.copytree(root/'src/main/resources',classes,dirs_exist_ok=True)
 dist = root/'dist'
 dist.mkdir(exist_ok=True)
-jar = dist/'karabiner-proxy-0.1.0+mc26.3.jar'
+jar = dist/'karabiner-proxy-0.2.0+mc26.3.jar'
 with zipfile.ZipFile(jar,'w',compression=zipfile.ZIP_DEFLATED) as archive:
     for file in sorted(classes.rglob('*')):
         if file.is_file(): archive.write(file,file.relative_to(classes))

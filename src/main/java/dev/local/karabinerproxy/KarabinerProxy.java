@@ -2,6 +2,7 @@ package dev.local.karabinerproxy;
 
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.sdl.SDLVideo;
@@ -12,6 +13,7 @@ import org.slf4j.LoggerFactory;
 public final class KarabinerProxy implements ClientModInitializer {
     private static final Logger LOG = LoggerFactory.getLogger("karabiner_proxy");
     private static volatile KarabinerBridge bridge;
+    private static ProxySettings settings;
     private static Boolean lastActive;
     private static boolean warned;
 
@@ -19,6 +21,11 @@ public final class KarabinerProxy implements ClientModInitializer {
         if (!System.getProperty("os.name", "").startsWith("Mac")) {
             LOG.info("[Karabiner Proxy] macOS only; inactive on this platform");
             return;
+        }
+        settings = new ProxySettings(FabricLoader.getInstance().getConfigDir().resolve("karabiner_proxy.properties"));
+        try { settings.load(); }
+        catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("[Karabiner Proxy] Could not load settings; disabled until explicitly enabled", e);
         }
         bridge = new KarabinerBridge(List.of(
                 "/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli",
@@ -47,7 +54,7 @@ public final class KarabinerProxy implements ClientModInitializer {
                     client.mouseHandler.isMouseGrabbed(),
                     client.level != null, client.player != null, client.gameMode != null,
                     client.isGameLoadFinished(), client.gui.screen() != null,
-                    client.gui.overlay() != null, client.isPaused(), System.currentTimeMillis());
+                    client.gui.overlay() != null, client.isPaused(), isEnabled(), System.currentTimeMillis());
             current.observe(state);
             if (lastActive == null || lastActive != state.active()) {
                 lastActive = state.active();
@@ -67,6 +74,19 @@ public final class KarabinerProxy implements ClientModInitializer {
     public static void suspend() {
         KarabinerBridge current = bridge;
         if (current != null) current.observe(StateSnapshot.inactive(System.currentTimeMillis()));
+    }
+
+    public static boolean isEnabled() { return settings != null && settings.enabled(); }
+
+    public static void setEnabled(boolean enabled) {
+        if (settings == null) return;
+        if (!enabled) suspend();
+        try { settings.setEnabled(enabled); }
+        catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("[Karabiner Proxy] Runtime setting changed, but saving failed", e);
+        }
+        observe();
+        LOG.info("[Karabiner Proxy] Enabled: {}", enabled);
     }
 
     private static synchronized void stop() {

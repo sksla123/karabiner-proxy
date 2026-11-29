@@ -15,7 +15,7 @@ public final class BridgeTest {
             boolean world, boolean player, boolean gameMode, boolean loaded,
             boolean screen, boolean overlay, boolean paused, long observed) {
         return new StateSnapshot(focused, pointer, captured, world, player, gameMode,
-                loaded, screen, overlay, paused, observed);
+                loaded, screen, overlay, paused, true, observed);
     }
     private static List<String> lines(Path file) throws Exception {
         return Files.exists(file) ? Files.readAllLines(file) : List.of();
@@ -41,6 +41,28 @@ public final class BridgeTest {
         check(!state(true,true,true,true,true,true,true,true,false,false,now).active(), "inventory/container/chat screen disables");
         check(!state(true,true,true,true,true,true,true,false,true,false,now).active(), "resource loading overlay disables");
         check(!state(true,true,true,true,true,true,true,false,false,true,now).active(), "paused disables");
+        check(!new StateSnapshot(true,true,true,true,true,true,true,false,false,false,false,now).active(),
+                "Enabled OFF overrides ready gameplay");
+
+        Path settingsFile = Files.createTempDirectory("karabiner-proxy-settings-").resolve("settings.properties");
+        ProxySettings settings = new ProxySettings(settingsFile);
+        settings.load();
+        check(settings.enabled(), "new installation starts enabled");
+        settings.setEnabled(false);
+        check(!settings.enabled(), "disabled applies immediately");
+        ProxySettings reloaded = new ProxySettings(settingsFile);
+        reloaded.load();
+        check(!reloaded.enabled(), "disabled survives restart");
+        reloaded.setEnabled(true);
+        ProxySettings enabledAgain = new ProxySettings(settingsFile);
+        enabledAgain.load();
+        check(enabledAgain.enabled(), "enabled survives restart");
+        Files.writeString(settingsFile,"enabled=unexpected\n");
+        enabledAgain.load();
+        check(!enabledAgain.enabled(), "malformed enabled value fails closed");
+        ProxySettings badPath = new ProxySettings(settingsFile.resolve("not-a-directory"));
+        try { badPath.setEnabled(false); } catch (java.io.IOException expected) { }
+        check(!badPath.enabled(), "failed save cannot undo runtime disable");
 
         StateSnapshot playing = state(true,true,true,true,true,true,true,false,false,false,1000);
         String fresh = KarabinerBridge.message(playing, 1200);
@@ -77,6 +99,6 @@ public final class BridgeTest {
         Thread.sleep(50);
         missing.close();
         check(!missing.isAlive(),"missing CLI does not crash or hang shutdown");
-        System.out.println("PASS: " + checks + " checks (state, lease, real process transport, stale game, GUI, close, missing CLI)");
+        System.out.println("PASS: " + checks + " checks (state, settings persistence, lease, real process transport, stale game, GUI, close, missing CLI)");
     }
 }

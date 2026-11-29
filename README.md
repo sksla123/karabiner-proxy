@@ -14,6 +14,7 @@ Minecraft 상태 관찰 → Karabiner 변수 전달 → Karabiner가 외부에�
 
 다음 조건이 모두 충족되면 변환을 허용합니다.
 
+- 모드의 **Enabled** 설정이 ON
 - 게임 창이 활성화되어 있고 최소화되지 않음
 - 포인터가 게임 창 안에 있거나 플레이용 커서가 캡처됨
 - 월드·플레이어·게임 모드가 존재하고 초기 로딩이 끝남
@@ -48,6 +49,16 @@ Minecraft 상태 관찰 → Karabiner 변수 전달 → Karabiner가 외부에�
 4. Karabiner 설정 → Devices에서 **MX Anywhere 2S**의 **Modify events**를 켭니다. 내장 트랙패드는 켤 필요가 없습니다.
 5. Complex Modifications에서 **Karabiner Proxy: MX Anywhere 2S gameplay clicks** 규칙을 추가합니다. 기존의 무조건 좌·우클릭을 4·5번으로 바꾸는 규칙은 꺼야 합니다.
 6. Minecraft에서 **공격/파괴 = 마우스 4번**, **사용/설치 = 마우스 5번**으로 지정합니다. GUI에서는 원래 좌·우클릭을 사용합니다.
+
+### Enabled 설정
+
+**설정 → 조작 → Karabiner Proxy Settings... → Enabled: ON / OFF**
+
+- **ON:** 플레이 조건을 만족할 때만 외부 버튼 변환을 허용합니다. 기본값입니다.
+- **OFF:** 비활성 신호를 보내고 일반 좌·우클릭을 사용합니다. Karabiner의 앱 인식 조건 자체를 삭제하거나 바꾸지는 않습니다.
+- 선택은 인스턴스의 `config/karabiner_proxy.properties`에 저장되어 재실행 후에도 유지됩니다.
+
+이 스위치는 Minecraft의 공격·사용 키 설정을 변경하지 않습니다. OFF 상태에서 일반 좌·우클릭으로 플레이하려면 인게임 키 설정도 직접 복원해야 합니다. 다시 ON으로 사용할 때는 Karabiner의 출력 버튼 번호에 맞추세요.
 
 `karabiner/karabiner.example.json`은 독립적인 최소 전체 설정 예제입니다. **기존 설정 전체에 덮어쓰지 말고**, 위의 규칙 파일을 추가하는 방법을 권장합니다. 좌클릭 변경 항목이 GUI에서 숨겨져 있다면 Karabiner의 [Unsafe Configuration 설명](https://karabiner-elements.pqrs.org/docs/manual/operation/about-unsafe-configuration/)을 참고하세요.
 
@@ -85,9 +96,9 @@ python3 test.py
 python3 build.py
 ```
 
-기본 Prism 경로는 `~/Library/Application Support/PrismLauncher`입니다. 필요한 경우 `PRISM_ROOT`, `MINECRAFT_INSTANCE` 환경 변수로 바꿀 수 있습니다. 결과는 `dist/karabiner-proxy-0.1.0+mc26.3.jar`입니다.
+기본 Prism 경로는 `~/Library/Application Support/PrismLauncher`입니다. 필요한 경우 `PRISM_ROOT`, `MINECRAFT_INSTANCE` 환경 변수로 바꿀 수 있습니다. 결과는 `dist/karabiner-proxy-0.2.0+mc26.3.jar`입니다.
 
-테스트는 활성화 조건, GUI/포커스/로딩 해제, 신호 만료, 게임 관찰 중단, 실제 하위 프로세스 stdin 전달, 종료 및 CLI 실행 실패를 확인합니다. 게임 로그에서 `[Karabiner Proxy]`를 검색하면 상태 전환을 확인할 수 있습니다. 자동 테스트가 실제 마우스의 체감 지연이나 모든 게임 화면을 보증하지는 않습니다.
+테스트는 활성화 조건, Enabled 설정과 저장·복원, GUI/포커스/로딩 해제, 신호 만료, 게임 관찰 중단, 실제 하위 프로세스 stdin 전달, 종료 및 CLI 실행 실패를 확인합니다. 게임 로그에서 `[Karabiner Proxy]`를 검색하면 상태 전환을 확인할 수 있습니다. 자동 테스트가 실제 마우스의 체감 지연이나 모든 게임 화면을 보증하지는 않습니다.
 
 ## 제거·복구
 
