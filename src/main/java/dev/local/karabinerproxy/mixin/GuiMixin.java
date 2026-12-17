@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiMixin {
     @Inject(method = "setScreen(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At("HEAD"), remap = false)
     private void karabinerProxy$beforeScreen(Screen screen, CallbackInfo ci) {
+        if (net.minecraft.client.Minecraft.getInstance().gui.screen()
+                instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen) KarabinerProxy.applyKeys();
         if (screen != null) KarabinerProxy.suspend();
     }
     @Inject(method = "setScreen(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At("TAIL"), remap = false)

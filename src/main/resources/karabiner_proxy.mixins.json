@@ -2,6 +2,14 @@
   "required": true,
   "package": "dev.local.karabinerproxy.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["MinecraftMixin", "GuiMixin", "WindowMixin", "ControlsScreenMixin"],
-  "injectors": {"defaultRequire": 1}
+  "client": [
+    "MinecraftMixin",
+    "GuiMixin",
+    "WindowMixin",
+    "ControlsScreenMixin",
+    "KeyEntryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -19,6 +19,11 @@ public final class KarabinerBridge implements AutoCloseable {
     private volatile boolean closed;
     private volatile Process process;
     private BufferedWriter writer;
+    private volatile boolean overrideKeys = true;
+    private volatile boolean fnControl;
+    private volatile int attackButton = 4;
+    private volatile int useButton = 5;
+    private volatile long configurationVersion;
 
     public KarabinerBridge(List<String> command, Consumer<String> error) {
         this.command = List.copyOf(command);
@@ -36,6 +41,30 @@ public final class KarabinerBridge implements AutoCloseable {
             latest = state;
             if (changed) wake.notifyAll();
         }
+    }
+
+    public void configure(boolean overrideKeys, boolean fnControl, int attackButton, int useButton) {
+        synchronized (wake) {
+            if (this.overrideKeys == overrideKeys && this.fnControl == fnControl
+                    && this.attackButton == attackButton && this.useButton == useButton) return;
+            this.overrideKeys = overrideKeys;
+            this.fnControl = fnControl;
+            this.attackButton = attackButton;
+            this.useButton = useButton;
+            configurationVersion++;
+            wake.notifyAll();
+        }
+    }
+
+    private String configuredMessage(StateSnapshot state, long now) {
+        boolean fresh = now >= state.observedAt() && now - state.observedAt() < LEASE_MS;
+        boolean active = freshActive(state, now);
+        boolean fn = fresh && state.focused() && fnControl;
+        return "{\"minecraft_remap_active\":" + (active ? 1 : 0)
+                + ",\"minecraft_remap_expires_at\":" + (fresh && (active || fn) ? state.observedAt() + LEASE_MS : 0)
+                + ",\"minecraft_fn_control\":" + (fn ? 1 : 0)
+                + ",\"minecraft_attack_button\":" + (overrideKeys ? attackButton : 4)
+                + ",\"minecraft_use_button\":" + (overrideKeys ? useButton : 5) + "}";
     }
 
     private static boolean freshActive(StateSnapshot state, long now) {
@@ -75,21 +104,24 @@ public final class KarabinerBridge implements AutoCloseable {
         long lastSend = 0;
         long retryAfter = 0;
         boolean warned = false;
+        long sentConfiguration = -1;
         try {
             while (!closed) {
                 long now = System.currentTimeMillis();
                 StateSnapshot state = latest;
                 boolean active = freshActive(state, now);
                 boolean disconnected = process == null || !process.isAlive();
-                boolean due = lastSent == null || active != lastSent
-                        || (active && now-lastSend >= HEARTBEAT_MS) || disconnected;
+                boolean due = lastSent == null || active != lastSent || sentConfiguration != configurationVersion
+                        || ((active || (state.focused() && fnControl)) && now-lastSend >= HEARTBEAT_MS) || disconnected;
                 if (due && now >= retryAfter) {
                     try {
                         connect();
                         // Re-read after starting the child; GUI state can change during startup.
                         state = latest;
                         now = System.currentTimeMillis();
-                        send(message(state, now));
+                        long sentVersion = configurationVersion;
+                        send(configuredMessage(state, now));
+                        sentConfiguration = sentVersion;
                         lastSent = freshActive(state, now);
                         lastSend = now;
                         warned = false;
@@ -110,7 +142,7 @@ public final class KarabinerBridge implements AutoCloseable {
         } finally {
             if (writer != null && process != null && process.isAlive()) {
                 try {
-                    send(message(StateSnapshot.inactive(System.currentTimeMillis()), System.currentTimeMillis()));
+                    send(configuredMessage(StateSnapshot.inactive(System.currentTimeMillis()), System.currentTimeMillis()));
                     writer.close();
                     process.waitFor(200, java.util.concurrent.TimeUnit.MILLISECONDS);
                 } catch (IOException | InterruptedException ignored) { }

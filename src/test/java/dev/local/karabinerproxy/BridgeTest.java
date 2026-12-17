@@ -29,6 +29,31 @@ public final class BridgeTest {
         throw new AssertionError("No subprocess output containing " + fragment + ": " + lines(file));
     }
     public static void main(String[] args) throws Exception {
+        Path fakeHome = Files.createTempDirectory("karabiner-proxy-home-");
+        Path configuration = fakeHome.resolve(".config/karabiner/karabiner.json");
+        Files.createDirectories(configuration.getParent());
+        Files.writeString(configuration, "{\"profiles\":[{\"selected\":true,\"complex_modifications\":{\"rules\":[]}}]}");
+        String priorHome = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", fakeHome.toString());
+            KarabinerRules.install();
+            KarabinerRules.install();
+            var config = com.google.gson.JsonParser.parseString(Files.readString(configuration)).getAsJsonObject();
+            var rules = config.getAsJsonArray("profiles").get(0).getAsJsonObject()
+                    .getAsJsonObject("complex_modifications").getAsJsonArray("rules");
+            check(rules.size() == 2, "rules installation is repeatable");
+            var mouse = rules.get(0).getAsJsonObject().getAsJsonArray("manipulators");
+            check(mouse.size() == 10, "five options for each mouse button");
+            check(mouse.get(5).getAsJsonObject().getAsJsonObject("from").get("pointing_button").getAsString().equals("button2"), "right click remains right click after reinstall");
+            check(rules.get(1).getAsJsonObject().get("description").getAsString().contains("Fn"), "Fn rule installed");
+        } finally { System.setProperty("user.home", priorHome); }
+        check(KarabinerProxy.mouseKey(4).getName().equals("key.mouse.4"), "Minecraft mouse 4 uses code 4");
+        check(KarabinerProxy.mouseKey(5).getName().equals("key.mouse.5"), "Minecraft mouse 5 uses code 5");
+        check(StateSnapshot.blocksRemap(true, true, false, true, true), "chat switching blocks remapping");
+        check(!StateSnapshot.blocksRemap(true, true, false, false, true), "chat switching can be disabled");
+        check(StateSnapshot.blocksRemap(true, false, true, true, true), "container switching blocks remapping");
+        check(!StateSnapshot.blocksRemap(true, false, true, true, false), "container switching can be disabled");
+        check(StateSnapshot.blocksRemap(true, false, false, false, false), "other screens still block remapping");
         long now = System.currentTimeMillis();
         check(state(true,true,false,true,true,true,true,false,false,false,now).active(), "pointer inside enables gameplay");
         check(state(true,false,true,true,true,true,true,false,false,false,now).active(), "captured cursor enables gameplay");
@@ -48,11 +73,19 @@ public final class BridgeTest {
         ProxySettings settings = new ProxySettings(settingsFile);
         settings.load();
         check(settings.enabled(), "new installation starts enabled");
+        check(settings.chatMouseSwitch() && settings.containerMouseSwitch(), "GUI mouse switching defaults on");
+        check(settings.keyOverride() && !settings.fnControl(), "new override defaults on, Fn defaults off");
+        settings.setChatMouseSwitch(false);
+        settings.setContainerMouseSwitch(false);
+        settings.setFnControl(true);
+        settings.setAttackButton(6);
         settings.setEnabled(false);
         check(!settings.enabled(), "disabled applies immediately");
         ProxySettings reloaded = new ProxySettings(settingsFile);
         reloaded.load();
         check(!reloaded.enabled(), "disabled survives restart");
+        check(!reloaded.chatMouseSwitch() && !reloaded.containerMouseSwitch(), "GUI switches survive restart");
+        check(reloaded.fnControl() && reloaded.attackButton() == 6, "Fn and button settings survive restart");
         reloaded.setEnabled(true);
         ProxySettings enabledAgain = new ProxySettings(settingsFile);
         enabledAgain.load();

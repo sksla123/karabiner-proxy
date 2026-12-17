@@ -129,3 +129,9 @@ git push origin v0.2.1
 ## 라이선스
 
 MIT. Minecraft, Fabric, Karabiner-Elements와는 별개의 비공식 프로젝트입니다.
+
+### 키 덮어쓰기와 Fn
+
+Karabiner Proxy Settings의 **Override attack/use keys**는 기본적으로 켜져 있습니다. 공격과 사용 입력은 같은 화면에서 마우스 4~8번으로 선택하며, 물리 좌·우클릭이 각각 선택한 번호로 변환됩니다. 기존 Minecraft 키 설정은 덮어쓰기를 끄면 복원됩니다. Minecraft 키 설정 화면에서 해당 항목에는 `[Mod]`가 표시됩니다.
+
+**Fn to left Control**을 켜면 Minecraft 창이 활성화된 동안 Fn 키를 왼쪽 Control로 변환합니다. 기본값은 꺼짐입니다. 모드는 선택된 Karabiner 프로필에 해당 규칙을 추가하며 Karabiner-Elements가 실행 중이어야 합니다. Karabiner Proxy의 상태 신호는 GUI에서 마우스 변환을 해제합니다.
