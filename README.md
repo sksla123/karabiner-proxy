@@ -56,8 +56,8 @@ Minecraft 상태 관찰 → Karabiner 변수 전달 → Karabiner가 외부에�
 ## 설치
 
 1. Minecraft를 종료합니다.
-2. [Releases](../../releases)에서 JAR을 받아 해당 Fabric 인스턴스의 `mods` 폴더에 넣습니다. Fabric API도 필요합니다.
-3. `karabiner/mx-anywhere-2s.rules.json`을 `~/.config/karabiner/assets/complex_modifications/`에 복사합니다.
+2. 사용하는 런처에서 Minecraft 26.3용 Fabric 프로필을 선택합니다. [Releases](../../releases)에서 `karabiner-proxy-*.jar`을 받아 같은 프로필의 게임 디렉터리 아래 `mods` 폴더에 넣습니다. Minecraft 26.3용 Fabric API도 같은 폴더에 넣습니다.
+3. 같은 릴리스에서 `mx-anywhere-2s.rules.json`을 받아 `~/.config/karabiner/assets/complex_modifications/`에 복사합니다. 저장소에서는 `karabiner/` 폴더에 있습니다.
 4. Karabiner 설정 → Devices에서 **MX Anywhere 2S**의 **Modify events**를 켭니다. 내장 트랙패드는 켤 필요가 없습니다.
 5. Complex Modifications에서 **Karabiner Proxy: MX Anywhere 2S gameplay clicks** 규칙을 추가합니다. 기존의 무조건 좌·우클릭을 4·5번으로 바꾸는 규칙은 꺼야 합니다.
 6. Minecraft에서 **공격/파괴 = 마우스 4번**, **사용/설치 = 마우스 5번**으로 지정합니다. GUI에서는 원래 좌·우클릭을 사용합니다.
@@ -74,7 +74,7 @@ Minecraft 상태 관찰 → Karabiner 변수 전달 → Karabiner가 외부에�
 
 `karabiner/karabiner.example.json`은 독립적인 최소 전체 설정 예제입니다. **기존 설정 전체에 덮어쓰지 말고**, 위의 규칙 파일을 추가하는 방법을 권장합니다. 좌클릭 변경 항목이 GUI에서 숨겨져 있다면 Karabiner의 [Unsafe Configuration 설명](https://karabiner-elements.pqrs.org/docs/manual/operation/about-unsafe-configuration/)을 참고하세요.
 
-예제의 앱 조건은 Prism이 관리하는 Java 실행 경로에만 맞습니다. 다른 런처라면 EventViewer → Frontmost Application에서 실제 실행 경로를 확인해 `file_paths`를 조정하세요. 마우스가 다르면 EventViewer/CLI에서 `vendor_id`, `product_id`를 확인해 변경하세요.
+예제의 앱 조건은 공식 Minecraft Launcher와 일부 서드파티 런처가 관리하는 Java 런타임 경로를 인식합니다. 맞춤 Java 경로를 사용하는 경우, 게임 창에 포커스를 둔 상태에서 Karabiner EventViewer의 **Frontmost Application** 기록을 확인하고 좌·우클릭 규칙의 `file_paths`를 실제 실행 경로에 맞게 수정하세요. 마우스가 다르면 EventViewer 또는 CLI에서 `vendor_id`, `product_id`를 확인해 변경하세요.
 
 ### 버튼을 다른 번호로 바꾸려면
 
@@ -99,18 +99,24 @@ Karabiner 예제의 `to.pointing_button`을 바꾼 뒤 Minecraft의 공격·사�
 
 ## 빌드와 테스트
 
-이 저장소는 이미 설치된 Minecraft 26.3의 공개된 클래스와 Fabric 라이브러리로 컴파일하는 간단한 로컬 빌드를 사용합니다. Minecraft나 외부 라이브러리를 JAR에 포함하지 않습니다.
-
-Prism으로 26.3 + Fabric + Fabric API를 한 번 실행한 뒤:
+JDK 25로 Gradle Wrapper를 실행합니다. Fabric Loom이 Minecraft 26.3과 Fabric 빌드 의존성을 내려받습니다. 배포 JAR에는 모드 코드와 리소스가 들어갑니다.
 
 ```sh
-python3 test.py
-python3 build.py
+./gradlew build
 ```
 
-기본 Prism 경로는 `~/Library/Application Support/PrismLauncher`입니다. 필요한 경우 `PRISM_ROOT`, `MINECRAFT_INSTANCE` 환경 변수로 바꿀 수 있습니다. 결과는 `dist/karabiner-proxy-0.2.0+mc26.3.jar`입니다.
+결과는 `build/libs/karabiner-proxy-<버전>.jar`입니다. 테스트만 실행하려면 `./gradlew test`를 사용합니다.
 
 테스트는 활성화 조건, Enabled 설정과 저장·복원, GUI/포커스/로딩 해제, 신호 만료, 게임 관찰 중단, 실제 하위 프로세스 stdin 전달, 종료 및 CLI 실행 실패를 확인합니다. 게임 로그에서 `[Karabiner Proxy]`를 검색하면 상태 전환을 확인할 수 있습니다. 자동 테스트가 실제 마우스의 체감 지연이나 모든 게임 화면을 보증하지는 않습니다.
+
+## 릴리스 배포
+
+GitHub Actions는 브랜치 푸시와 PR에서 빌드와 테스트를 실행합니다. `gradle.properties`의 `mod_version`과 일치하는 `v<버전>` 태그를 푸시하면 테스트 통과 후 [GitHub Releases](../../releases)에 모드 JAR과 Karabiner 규칙 JSON을 게시합니다. 예를 들어 `mod_version=0.2.1`이 들어 있는 커밋을 푸시한 뒤 다음 명령을 실행합니다.
+
+```sh
+git tag v0.2.1
+git push origin v0.2.1
+```
 
 ## 제거·복구
 

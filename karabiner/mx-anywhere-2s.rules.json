@@ -33,7 +33,7 @@
             {
               "type": "frontmost_application_if",
               "file_paths": [
-                ".*/PrismLauncher/java/[^/]+/(?:jre\\.bundle/Contents/Home/)?bin/java$"
+                ".*/(?:minecraft/runtime/java-runtime-[^/]+/mac-os(?:-arm64)?/java-runtime-[^/]+|java/java-runtime-[^/]+)/(?:jre\\.bundle/Contents/Home/)?bin/java$"
               ]
             },
             {
@@ -76,7 +76,7 @@
             {
               "type": "frontmost_application_if",
               "file_paths": [
-                ".*/PrismLauncher/java/[^/]+/(?:jre\\.bundle/Contents/Home/)?bin/java$"
+                ".*/(?:minecraft/runtime/java-runtime-[^/]+/mac-os(?:-arm64)?/java-runtime-[^/]+|java/java-runtime-[^/]+)/(?:jre\\.bundle/Contents/Home/)?bin/java$"
               ]
             },
             {

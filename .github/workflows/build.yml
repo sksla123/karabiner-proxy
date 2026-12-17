@@ -1,0 +1,51 @@
+name: Build and release
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: ./gradlew --no-daemon build
+      - name: Verify release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test -f "build/libs/karabiner-proxy-${GITHUB_REF_NAME#v}.jar"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: karabiner-proxy
+          path: |
+            build/libs/karabiner-proxy-*.jar
+            karabiner/mx-anywhere-2s.rules.json
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: karabiner-proxy
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "build/libs/karabiner-proxy-${GITHUB_REF_NAME#v}.jar" \
+            karabiner/mx-anywhere-2s.rules.json \
+            --verify-tag --generate-notes
