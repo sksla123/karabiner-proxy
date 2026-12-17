@@ -13,6 +13,58 @@ import java.nio.file.StandardCopyOption;
 final class KarabinerRules {
     private static final String RULE_NAME = "Karabiner Proxy: MX Anywhere 2S gameplay clicks";
     private static final String FN_RULE_NAME = "Karabiner Proxy: Fn to left Control";
+    private static final String VERSION_MARKER = versionMarker();
+
+    private static String versionMarker() {
+        try (var input = KarabinerRules.class.getResourceAsStream("/karabiner-proxy-version.properties")) {
+            if (input == null) throw new IOException("Version metadata is missing");
+            var versions = new java.util.Properties();
+            versions.load(input);
+            return " [Minecraft " + versions.getProperty("minecraft") + "; Karabiner Proxy " + versions.getProperty("proxy") + "]";
+        } catch (IOException e) { throw new IllegalStateException("Could not read version metadata", e); }
+    }
+
+    enum Status { MISSING, OUTDATED, CURRENT }
+
+    static Status status() throws IOException {
+        Path file = Path.of(System.getProperty("user.home"), ".config", "karabiner", "karabiner.json");
+        if (!Files.exists(file)) return Status.MISSING;
+        JsonObject config = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        for (var item : config.getAsJsonArray("profiles")) {
+            JsonObject profile = item.getAsJsonObject();
+            if (!profile.has("selected") || !profile.get("selected").getAsBoolean()) continue;
+            JsonObject complex = profile.getAsJsonObject("complex_modifications");
+            if (complex == null || !complex.has("rules")) return Status.MISSING;
+            boolean mouse = false;
+            boolean fn = false;
+            boolean current = true;
+            for (var entry : complex.getAsJsonArray("rules")) {
+                JsonObject rule = entry.getAsJsonObject();
+                String description = rule.has("description") ? rule.get("description").getAsString() : "";
+                if (matchesRule(description, RULE_NAME)) { mouse = true; current &= isCurrentOrNewer(description); }
+                if (matchesRule(description, FN_RULE_NAME)) { fn = true; current &= isCurrentOrNewer(description); }
+            }
+            if (!mouse && !fn) return Status.MISSING;
+            return mouse && fn && current ? Status.CURRENT : Status.OUTDATED;
+        }
+        throw new IOException("No selected Karabiner profile");
+    }
+
+    private static boolean isCurrentOrNewer(String description) {
+        int marker = description.lastIndexOf(" [Minecraft ");
+        if (marker < 0 || !description.endsWith("]")) return false;
+        String[] actual = description.substring(marker + 12, description.length() - 1).split("; Karabiner Proxy ", 2);
+        String[] expected = VERSION_MARKER.substring(12, VERSION_MARKER.length() - 1).split("; Karabiner Proxy ", 2);
+        if (actual.length != 2 || expected.length != 2 || !actual[0].equals(expected[0])) return false;
+        try {
+            return net.fabricmc.loader.api.Version.parse(actual[1]).compareTo(
+                    net.fabricmc.loader.api.Version.parse(expected[1])) >= 0;
+        } catch (net.fabricmc.loader.api.VersionParsingException e) { return false; }
+    }
+
+    private static boolean matchesRule(String description, String name) {
+        return description.equals(name) || description.startsWith(name + " [Minecraft ");
+    }
 
     static void install() throws IOException {
         Path file = Path.of(System.getProperty("user.home"), ".config", "karabiner", "karabiner.json");
@@ -33,8 +85,8 @@ final class KarabinerRules {
         for (int index = rules.size() - 1; index >= 0; index--) {
             JsonObject rule = rules.get(index).getAsJsonObject();
             String description = rule.has("description") ? rule.get("description").getAsString() : "";
-            if (description.equals(RULE_NAME)) { existing = rule; rules.remove(index); }
-            if (description.equals(FN_RULE_NAME)) rules.remove(index);
+            if (matchesRule(description, RULE_NAME)) { existing = rule; rules.remove(index); }
+            if (matchesRule(description, FN_RULE_NAME)) rules.remove(index);
         }
         if (existing == null) {
             try (var input = KarabinerRules.class.getResourceAsStream("/karabiner-proxy.rules.json")) {
@@ -73,10 +125,11 @@ final class KarabinerRules {
                 manipulators.add(variant);
             }
         }
+        existing.addProperty("description", RULE_NAME + VERSION_MARKER);
         existing.add("manipulators", manipulators);
         rules.add(existing);
         JsonObject fn = new JsonObject();
-        fn.addProperty("description", FN_RULE_NAME);
+        fn.addProperty("description", FN_RULE_NAME + VERSION_MARKER);
         JsonArray fnManipulators = new JsonArray();
         JsonObject fnManipulator = new JsonObject();
         fnManipulator.addProperty("type", "basic");

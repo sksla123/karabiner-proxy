@@ -19,6 +19,8 @@ public final class KarabinerProxy implements ClientModInitializer {
     private static Boolean lastActive;
     private static boolean warned;
     private static boolean keysInitialized;
+    private static boolean rulesPromptShown;
+    private static boolean rulesReady;
 
     @Override public void onInitializeClient() {
         if (!System.getProperty("os.name", "").startsWith("Mac")) {
@@ -34,8 +36,6 @@ public final class KarabinerProxy implements ClientModInitializer {
                 "/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli",
                 "--set-variables-from-stdin", "--silent"),
                 message -> LOG.warn("[Karabiner Proxy] {}", message));
-        try { KarabinerRules.install(); }
-        catch (Exception e) { LOG.warn("[Karabiner Proxy] Could not install Karabiner rules", e); }
         bridge.start();
         applyKeys();
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> stop());
@@ -56,6 +56,44 @@ public final class KarabinerProxy implements ClientModInitializer {
                 applyKeys();
                 keysInitialized = true;
             }
+            if (!rulesPromptShown && client.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title) {
+                rulesPromptShown = true;
+                try {
+                    KarabinerRules.Status status = KarabinerRules.status();
+                    if (status == KarabinerRules.Status.CURRENT) {
+                        rulesReady = true;
+                        applyKeys();
+                    } else {
+                        var message = status == KarabinerRules.Status.MISSING
+                                ? "Karabiner Proxy rules are not installed. Install them now?"
+                                : "Karabiner Proxy rules are from an older version. Update them now?";
+                        client.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(accepted -> {
+                            if (accepted) {
+                                try {
+                                    KarabinerRules.install();
+                                    rulesReady = true;
+                                    applyKeys();
+                                } catch (Exception e) {
+                                    LOG.warn("[Karabiner Proxy] Could not install Karabiner rules", e);
+                                    client.gui.setScreen(new net.minecraft.client.gui.screens.AlertScreen(
+                                            () -> client.gui.setScreen(title),
+                                            net.minecraft.network.chat.Component.literal("Karabiner Proxy"),
+                                            net.minecraft.network.chat.Component.literal("Could not update Karabiner settings. Check that Karabiner-Elements is installed and see the game log.")));
+                                    return;
+                                }
+                            }
+                            client.gui.setScreen(title);
+                        }, net.minecraft.network.chat.Component.literal("Karabiner Proxy"),
+                                net.minecraft.network.chat.Component.literal(message)));
+                    }
+                } catch (Exception e) {
+                    LOG.warn("[Karabiner Proxy] Could not check Karabiner rules", e);
+                    client.gui.setScreen(new net.minecraft.client.gui.screens.AlertScreen(
+                            () -> client.gui.setScreen(title),
+                            net.minecraft.network.chat.Component.literal("Karabiner Proxy"),
+                            net.minecraft.network.chat.Component.literal("Could not check Karabiner settings. See the game log for details.")));
+                }
+            }
             var window = client.getWindow();
             long flags = SDLVideo.SDL_GetWindowFlags(window.handle());
             var screen = client.gui.screen();
@@ -69,8 +107,8 @@ public final class KarabinerProxy implements ClientModInitializer {
                     client.mouseHandler.isMouseGrabbed(),
                     client.level != null, client.player != null, client.gameMode != null,
                     client.isGameLoadFinished(), blockRemap,
-                    client.gui.overlay() != null, client.isPaused(), isEnabled(), System.currentTimeMillis());
-            current.configure(settings.keyOverride(), settings.fnControl(), settings.attackButton(), settings.useButton());
+                    client.gui.overlay() != null, client.isPaused(), isEnabled() && rulesReady, System.currentTimeMillis());
+            current.configure(settings.keyOverride(), settings.fnControl() && rulesReady, settings.attackButton(), settings.useButton());
             current.observe(state);
             if (lastActive == null || lastActive != state.active()) {
                 lastActive = state.active();
@@ -155,7 +193,7 @@ public final class KarabinerProxy implements ClientModInitializer {
         var options = Minecraft.getInstance().options;
         if (options == null) return;
         try {
-            if (settings.enabled() && settings.keyOverride()) {
+            if (rulesReady && settings.enabled() && settings.keyOverride()) {
                 if (settings.originalAttack().isEmpty()) {
                     settings.setOriginalKeys(options.keyAttack.saveString(), options.keyUse.saveString());
                 }

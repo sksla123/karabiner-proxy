@@ -36,8 +36,18 @@ public final class BridgeTest {
         String priorHome = System.getProperty("user.home");
         try {
             System.setProperty("user.home", fakeHome.toString());
+            check(KarabinerRules.status() == KarabinerRules.Status.MISSING, "missing rules detected");
             KarabinerRules.install();
+            check(KarabinerRules.status() == KarabinerRules.Status.CURRENT, "installed version detected");
+            String installed = Files.readString(configuration);
+            Files.writeString(configuration, installed.replace("Karabiner Proxy 0.3.2", "Karabiner Proxy 0.3.1"));
+            check(KarabinerRules.status() == KarabinerRules.Status.OUTDATED, "older rules detected");
             KarabinerRules.install();
+            check(KarabinerRules.status() == KarabinerRules.Status.CURRENT, "updated version detected");
+            String updated = Files.readString(configuration);
+            Files.writeString(configuration, updated.replace("Karabiner Proxy 0.3.2", "Karabiner Proxy 0.3.9"));
+            check(KarabinerRules.status() == KarabinerRules.Status.CURRENT, "newer version is not treated as old");
+            Files.writeString(configuration, updated);
             var config = com.google.gson.JsonParser.parseString(Files.readString(configuration)).getAsJsonObject();
             var rules = config.getAsJsonArray("profiles").get(0).getAsJsonObject()
                     .getAsJsonObject("complex_modifications").getAsJsonArray("rules");
